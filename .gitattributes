@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+*.npz binary
+*.png binary
+
+# Preserve imported reference-database text exactly as received.
+experimental/excitation/*.txt -whitespace

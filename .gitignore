@@ -1,0 +1,52 @@
+# Local Python environments
+venv/
+.venv/
+env/
+
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local settings and editor files
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.swp
+*~
+
+# Generated model and export output
+results/
+model_results/
+model_output/
+/chemistry*/
+comparison_plots/
+validation_plots/
+validation_data/convergence/
+validation_data/overnight/
+tests/test_results/
+swarm_output/*.csv
+swarm_output/*.png
+data/*.png
+
+# Build and packaging output
+build/
+dist/
+*.egg-info/
+
+# LaTeX build output
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# Operating-system files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,354 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{tabularx}
+\usepackage{xcolor}
+
+\definecolor{codebackground}{RGB}{246,248,250}
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebackground},
+    frame=single,
+    framerule=0pt,
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false
+}
+
+\title{How to Use the Electron-Impact Cross-Section Model}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Start Here}
+
+Open a terminal in the cloned project. Create the Python environment once:
+
+\begin{lstlisting}
+cd pyscf-project
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+\end{lstlisting}
+
+For later sessions, only run \texttt{source venv/bin/activate}.
+
+Run a quick ionization calculation for water:
+
+\begin{lstlisting}
+python -m xsec H2O --process ionization --level beb
+\end{lstlisting}
+
+This prints a summary and writes:
+
+\begin{lstlisting}
+results/H2O/ionization_cross_sections.csv
+results/H2O/ionization_cross_sections.png
+\end{lstlisting}
+
+Use this BEB command first to confirm that the environment works. Excitation,
+BED, and GOS-BED calculations require more electronic-structure work and take
+longer.
+
+\section{Choose the Molecule}
+
+The command accepts either a registered label or a SMILES string.
+
+\begin{lstlisting}
+# Registered species
+python -m xsec CO2 --process ionization --level beb
+
+# Arbitrary molecule given as SMILES
+python -m xsec "C1=CC=CC=C1" --name benzene \
+    --process ionization --level beb
+\end{lstlisting}
+
+Registered labels are \texttt{H2O}, \texttt{CO}, \texttt{CO2},
+\texttt{CH4}, \texttt{NO}, \texttt{NO2}, \texttt{N2O}, \texttt{NH3},
+and \texttt{Xe}. These use stored geometries and species settings. An arbitrary
+SMILES string uses an RDKit/MMFF geometry and calculated electronic inputs.
+
+\section{Choose What to Calculate}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Command option & Calculation \\
+\midrule
+\texttt{--process excitation} & Excitation only. \\
+\texttt{--process ionization} & Ionization only. \\
+\texttt{--process both} & Excitation and ionization on the same energy grid. This is the default. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Examples:
+
+\begin{lstlisting}
+python -m xsec CO2 --process excitation
+python -m xsec CO2 --process ionization --level bed
+python -m xsec CO2 --process both --level beb
+\end{lstlisting}
+
+The \texttt{--level} option affects ionization only.
+
+Single-process runs use \texttt{excitation\_cross\_sections.*} or
+\texttt{ionization\_cross\_sections.*}, so running the two processes
+separately does not overwrite either result. A combined
+\texttt{--process both} run uses \texttt{cross\_sections.*}.
+
+\subsection*{Ionization levels}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Level & Use \\
+\midrule
+\texttt{beb} & Fastest route. Good for setup checks and inexpensive sweeps. \\
+\texttt{bed} & Uses calculated dipole information for each orbital. Slower than BEB. \\
+\texttt{gos-bed} & Uses a molecular generalized oscillator strength. Expensive. \\
+\texttt{hybrid} & Calculates BED and GOS-BED, then selects by dipole-spectrum coverage. This is the default and is also expensive. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The calculation does not silently change basis sets, density functionals, or
+response methods. If a requested solver fails, the run stops with the original
+error.
+
+\section{Energy Grid, Rates, and Output}
+
+The default incident-energy grid is 5--1000 eV with 200 logarithmically spaced
+points. Change it with:
+
+\begin{lstlisting}
+python -m xsec CO --process ionization --level beb \
+    --tmin 5 --tmax 2000 --npts 300
+\end{lstlisting}
+
+Calculate Maxwellian rate coefficients at electron temperatures of 2, 5, and
+10 eV:
+
+\begin{lstlisting}
+python -m xsec H2O --process ionization --level beb \
+    --rate 2,5,10
+\end{lstlisting}
+
+For accurate rates, make \texttt{--tmax} at least ten times the largest
+temperature passed to \texttt{--rate}.
+
+Choose a different output directory or show solver progress with:
+
+\begin{lstlisting}
+python -m xsec H2O --process ionization --level beb \
+    --out model_results --verbose
+\end{lstlisting}
+
+Energies are in eV, cross sections are in
+\(\mathrm{\AA}^2 = 10^{-20}\,\mathrm{m}^2\), and rate coefficients are in
+\(\mathrm{m}^3\,\mathrm{s}^{-1}\).
+
+\section{Generate a Chemistry TOML}
+
+Use \texttt{xsec.chemistry} to convert cross sections into a plasma-chemistry
+TOML and its rate-coefficient tables. For example, generate CO2 with a separate
+excitation reaction for every distinct threshold:
+
+\begin{lstlisting}
+python -m xsec.chemistry "O=C=O" \
+    --compute-missing \
+    --per-channel \
+    --outdir chemistry
+\end{lstlisting}
+
+The exporter recognizes the SMILES as registered CO2 and writes:
+
+\begin{lstlisting}
+chemistry/
+|-- CO2/
+|   |-- CO2_chemistry.toml
+|   |-- excitation_CO2_7.79eV.dat
+|   |-- excitation_CO2_8.22eV.dat
+|   |-- ...
+|   |-- ionization_CO2.dat
+|   `-- elastic_CO2.dat
+`-- chemistry.toml
+\end{lstlisting}
+
+The species TOML and all of its generated data stay in the same molecule
+folder. Registered species use their short labels, such as \texttt{CO2},
+\texttt{H2O}, and \texttt{Xe}. For an arbitrary SMILES, use
+\texttt{--name} to choose both the readable name and folder:
+
+\begin{lstlisting}
+python -m xsec.chemistry "C1=CC=CC=C1" \
+    --name benzene \
+    --compute-missing \
+    --per-channel
+\end{lstlisting}
+
+This writes the benzene files under \texttt{chemistry/benzene/}.
+
+By default, excitation channels are combined into one effective excitation
+reaction. The \texttt{--per-channel} option writes separate
+\texttt{[[reactions]]} entries and rate files. Channels whose thresholds differ
+by less than 0.01 eV are treated as degenerate and summed into one reaction.
+
+The exporter first reuses saved excitation, ionization, and elastic data.
+\texttt{--compute-missing} runs the expensive excitation calculation only when
+no saved excitation CSV is found. A missing ionization curve is calculated at
+the level selected by \texttt{--ion-level}; the default is the inexpensive
+\texttt{beb} model. Elastic data are taken from a matching LXCat-format file
+when available. Otherwise, the TOML contains a commented elastic placeholder.
+
+Generate several species with one command:
+
+\begin{lstlisting}
+python -m xsec.chemistry H2O CO2 Xe \
+    --compute-missing --per-channel
+\end{lstlisting}
+
+Each molecule gets its own folder, and
+\texttt{chemistry/chemistry.toml} combines all species. Its
+\texttt{rate\_coeff\_file} entries include the molecule folder, for example
+\texttt{CO2/excitation\_CO2\_7.79eV.dat}.
+
+The default output is the HallThruster.jl \texttt{.dat} format on a
+0--255 eV mean-electron-energy grid. For ordinary CSV rate tables on a chosen
+electron-temperature grid, use:
+
+\begin{lstlisting}
+python -m xsec.chemistry CO2 \
+    --per-channel \
+    --format csv \
+    --te 1:60:60
+\end{lstlisting}
+
+The rate tables are calculated through the shared integrator in
+\texttt{rate\_coeffs.py}. A truncation warning means that the saved
+cross-section grid does not extend far enough for the highest requested
+electron temperatures. Extend the source cross sections when accurate
+high-temperature rates are required.
+
+\section{Use from Python}
+
+\begin{lstlisting}[language=Python]
+import numpy as np
+from xsec import cross_sections
+
+energy_eV = np.geomspace(5.0, 1000.0, 200)
+
+result = cross_sections(
+    "CO2",
+    energy_eV,
+    processes=("excitation", "ionization"),
+    level="beb",
+    verbose=True,
+)
+
+print(result.summary())
+print(result.T_eV)
+print(result.sigma_excitation)
+print(result.sigma_ionization)
+print(result.rates([2.0, 5.0, 10.0]))
+
+result.save_csv("results")
+result.plot("results")
+\end{lstlisting}
+
+If only one process is needed:
+
+\begin{lstlisting}[language=Python]
+import numpy as np
+from xsec import excitation_cross_section, ionization_cross_section
+
+energy_eV = np.geomspace(5.0, 1000.0, 200)
+
+excitation = excitation_cross_section("H2O", energy_eV)
+ionization = ionization_cross_section(
+    "H2O", energy_eV, level="beb"
+)
+\end{lstlisting}
+
+\subsection*{Explicit solver settings}
+
+Pass settings to the two solvers through separate dictionaries:
+
+\begin{lstlisting}[language=Python]
+result = cross_sections(
+    "O=C=O",
+    energy_eV,
+    level="beb",
+    excitation_kwargs={
+        "basis": "aug-cc-pvdz",
+        "nstates": 20,
+        "geom": "mmff",
+    },
+    ionization_kwargs={
+        "basis": "cc-pvdz",
+        "ip_method": "koopmans",
+    },
+)
+\end{lstlisting}
+
+Use \texttt{geom="opt"} only when a KS/geomeTRIC geometry optimization is
+wanted. That option requires the optional \texttt{geometric} package.
+
+\section{Reading the Result}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Attribute or method & Meaning \\
+\midrule
+\texttt{result.T\_eV} & Incident-energy grid. \\
+\texttt{result.sigma\_excitation} & Total excitation cross section, or \texttt{None} if not requested. \\
+\texttt{result.sigma\_ionization} & Selected ionization cross section, or \texttt{None} if not requested. \\
+\texttt{result.excitation.transitions} & Excitation channels as \texttt{(W, f, B)}. \\
+\texttt{result.ionization.level} & Ionization model actually returned. \\
+\texttt{result.rates(Te)} & Maxwellian rates for each calculated process. \\
+\texttt{result.save\_csv(out)} & Save the numerical curves. \\
+\texttt{result.plot(out)} & Save a comparison plot. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Common Problems}
+
+\begin{itemize}
+    \item \textbf{Missing module:} activate \texttt{venv} before running the model.
+    \item \textbf{Invalid SMILES:} check the quoted SMILES string with RDKit.
+    \item \textbf{SCF or TDDFT did not converge:} choose the basis, spin, functional,
+    or model explicitly in the Python API. The code does not substitute another method.
+    \item \textbf{\texttt{geometric} is missing:} use the default
+    \texttt{geom="mmff"}, or install \texttt{geometric} before requesting
+    \texttt{geom="opt"}.
+    \item \textbf{Rates are truncated:} extend the incident-energy grid so its maximum
+    is at least \(10\max(T_e)\).
+\end{itemize}
+
+Show every command-line option with:
+
+\begin{lstlisting}
+python -m xsec --help
+\end{lstlisting}
+
+\section{Tests}
+
+\begin{lstlisting}
+pytest
+pytest --runslow
+\end{lstlisting}
+
+Pytest prints every test name followed by \texttt{PASSED}, \texttt{FAILED},
+or \texttt{SKIPPED}. The first command runs the fast suite. The second also
+runs live PySCF end-to-end calculations.
+
+\end{document}

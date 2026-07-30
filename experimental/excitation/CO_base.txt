@@ -1,0 +1,575 @@
+LXCat, www.lxcat.net
+Generated on 13 Jul 2026. All rights reserved.
+
+RECOMMENDED REFERENCE FORMAT
+- Morgan database, www.lxcat.net, retrieved on July 13, 2026.
+
+CROSS SECTION DATA FORMAT
+In downloaded files, each collision process is defined by a block consisting of
+1st line
+Keyword in capitals indicating the type of the collision. Possible collision types are elastic, effective, excitation,
+ionization, or attachment (capital letters required, key words are case sensitive), where "elastic" is used to denote
+the elastic momentum transfer cross section and where "effective" denotes the total momentum transfer cross section (sum
+of elastic momentum transfer and total inelastic cross sections).  The latter is useful for solving the Boltzmann
+equation in the 2-term approximation.
+2nd line
+Name of the target particle species. This name is a character string, freely chosen by the user, e.g. "Ar". Optionally
+for excitation processes, the name of the corresponding excited state can be specified on the same line, separated from
+the first name either by arrow "->" (dash + greater than) or by double-head arrow "<->" (less than + dash +
+greater than), e.g. "Ar -> Ar*" and "Ar <-> Ar*", respectively. In the later case BOLSIG+ will automatically
+define the inverse superelastic process, constructing the superelastic cross-section by detailed balancing, and
+considering the indicated excited state as the target. In this case, the ratio of statistical weights must be input in
+the 3rd line (see below).
+3rd line
+For elastic and effective collisions, the ratio of the electron mass to the target particle mass. For excitation or
+ionization collisions, the electron energy loss (nominally the threshold energy) in eV. For attachment, the 3rd line is
+missing. In case of an excitation process where an excited state has been indicated on the 2nd line using double-head
+arrow "<->", the 3rd line must specify also ratio of the statistical weights of the final state to the initial state
+as the second parameter in 3rd line; this is needed by BOLSIG+ to calculate the de-excitation cross-section. The
+statistical weight ratio, if given, will also be used by the automatic superelastics option in BOLSIG+. If this ratio is
+not provided then BOLSIG+ will assume it unity.
+from 4th line (optionally)
+User comments and reference information, maximum 100 lines. The only constraint on format is that these comment lines
+must not start with a number.
+Finally
+Table of the cross section as a function of energy. The table starts and ends by a line of dashes "------" (at least 5),
+and has otherwise two numbers per line: the energy in eV and the cross section in m2.
+
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+DATABASE:         Morgan (Kinema Research & Software)
+PERMLINK:         www.lxcat.net/Morgan
+DESCRIPTION:      Assembled over the course of 30 years WL Morgan and suitable for use with 2-term Boltzmann solvers.
+CONTACT:          W. Lowell Morgan, Kinema Research & Software
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+************************************************************************************************************************
+
+COMMENT: CAR:
+          0.0 0.0 2.
+
+********************************************************** CO **********************************************************
+
+EFFECTIVE
+CO
+ 1.957000e-5
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO, Effective
+PARAM.:  m/M = 0.00001957, complete set
+UPDATED: 2011-06-06 18:16:58
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 0.000000e+0	6.000000e-19
+ 1.000000e-3	4.000000e-19
+ 2.000000e-3	2.500000e-19
+ 3.000000e-3	1.770000e-19
+ 5.000000e-3	1.230000e-19
+ 7.000000e-3	9.800000e-20
+ 8.500000e-3	8.600000e-20
+ 1.000000e-2	7.800000e-20
+ 1.500000e-2	6.500000e-20
+ 2.000000e-2	5.900000e-20
+ 3.000000e-2	5.400000e-20
+ 4.000000e-2	5.200000e-20
+ 5.000000e-2	5.400000e-20
+ 7.000000e-2	6.100000e-20
+ 1.000000e-1	7.300000e-20
+ 1.200000e-1	7.700000e-20
+ 1.500000e-1	8.800000e-20
+ 1.700000e-1	9.300000e-20
+ 2.000000e-1	1.000000e-19
+ 2.500000e-1	1.120000e-19
+ 3.000000e-1	1.210000e-19
+ 3.500000e-1	1.300000e-19
+ 4.000000e-1	1.385000e-19
+ 5.000000e-1	1.540000e-19
+ 7.000000e-1	1.650000e-19
+ 1.000000e+0	1.850000e-19
+ 1.200000e+0	2.800000e-19
+ 1.300000e+0	3.700000e-19
+ 1.500000e+0	4.200000e-19
+ 1.700000e+0	4.000000e-19
+ 1.900000e+0	3.200000e-19
+ 2.100000e+0	2.350000e-19
+ 2.200000e+0	2.150000e-19
+ 2.500000e+0	1.750000e-19
+ 2.800000e+0	1.600000e-19
+ 3.000000e+0	1.540000e-19
+ 3.300000e+0	1.460000e-19
+ 3.600000e+0	1.420000e-19
+ 4.000000e+0	1.380000e-19
+ 4.500000e+0	1.330000e-19
+ 5.000000e+0	1.290000e-19
+ 6.000000e+0	1.230000e-19
+ 7.000000e+0	1.180000e-19
+ 8.000000e+0	1.130000e-19
+ 1.000000e+1	1.060000e-19
+ 1.200000e+1	1.040000e-19
+ 1.500000e+1	1.020000e-19
+ 1.700000e+1	1.010000e-19
+ 2.000000e+1	9.800000e-20
+ 2.500000e+1	9.100000e-20
+ 3.000000e+1	8.600000e-20
+ 5.000000e+1	7.100000e-20
+ 7.500000e+1	6.100000e-20
+ 1.000000e+2	5.500000e-20
+ 1.500000e+2	4.900000e-20
+ 2.000000e+2	4.200000e-20
+ 3.000000e+2	3.300000e-20
+ 5.000000e+2	2.440000e-20
+ 7.000000e+2	1.960000e-20
+ 1.000000e+3	1.550000e-20
+-----------------------------
+
+EXCITATION
+CO -> CO(V1)(0.266eV)
+ 2.660000e-1
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V1)(0.266eV), Excitation
+PARAM.:  E = 0.266 eV, complete set
+UPDATED: 2010-08-10 12:20:38
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 2.660000e-1	0.000000e+0
+ 2.900000e-1	9.500000e-22
+ 3.200000e-1	1.250000e-21
+ 3.500000e-1	1.440000e-21
+ 4.000000e-1	1.560000e-21
+ 5.000000e-1	1.590000e-21
+ 6.000000e-1	1.570000e-21
+ 7.000000e-1	1.540000e-21
+ 8.000000e-1	1.650000e-21
+ 8.500000e-1	2.240000e-21
+ 9.000000e-1	3.000000e-21
+ 9.500000e-1	3.970000e-21
+ 1.000000e+0	5.130000e-21
+ 1.031000e+0	6.040000e-21
+ 1.073000e+0	7.360000e-21
+ 1.130000e+0	9.240000e-21
+ 1.180000e+0	1.121000e-20
+ 1.215000e+0	1.350000e-20
+ 1.242000e+0	1.573000e-20
+ 1.307000e+0	2.137000e-20
+ 1.364000e+0	2.903000e-20
+ 1.410000e+0	3.602000e-20
+ 1.445000e+0	4.176000e-20
+ 1.476000e+0	4.839000e-20
+ 1.514000e+0	5.377000e-20
+ 1.591000e+0	5.341000e-20
+ 1.645000e+0	5.054000e-20
+ 1.740000e+0	5.934000e-20
+ 1.821000e+0	6.578000e-20
+ 1.902000e+0	5.843000e-20
+ 1.982000e+0	5.216000e-20
+ 2.086000e+0	5.683000e-20
+ 2.170000e+0	4.965000e-20
+ 2.281000e+0	4.176000e-20
+ 2.316000e+0	4.285000e-20
+ 2.404000e+0	3.747000e-20
+ 2.508000e+0	3.120000e-20
+ 2.688000e+0	2.455000e-20
+ 2.872000e+0	1.828000e-20
+ 3.072000e+0	1.290000e-20
+ 3.294000e+0	8.610000e-21
+ 3.528000e+0	5.550000e-21
+ 3.816000e+0	2.870000e-21
+ 5.000000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO(V2)(0.528eV)
+ 5.280000e-1
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V2)(0.528eV), Excitation
+PARAM.:  E = 0.528 eV, complete set
+UPDATED: 2010-08-10 12:32:50
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 5.280000e-1	0.000000e+0
+ 1.266000e+0	0.000000e+0
+ 1.347000e+0	2.679000e-21
+ 1.420000e+0	7.144000e-21
+ 1.485000e+0	1.341400e-20
+ 1.535000e+0	1.985500e-20
+ 1.570000e+0	2.270500e-20
+ 1.628000e+0	2.432000e-20
+ 1.682000e+0	2.128000e-20
+ 1.778000e+0	1.787900e-20
+ 1.863000e+0	2.181200e-20
+ 1.940000e+0	2.574500e-20
+ 2.028000e+0	2.038700e-20
+ 2.067000e+0	1.698600e-20
+ 2.105000e+0	1.537100e-20
+ 2.217000e+0	1.751800e-20
+ 2.325000e+0	1.269200e-20
+ 2.483000e+0	1.018400e-20
+ 2.598000e+0	7.144000e-21
+ 2.710000e+0	6.080000e-21
+ 2.825000e+0	3.933000e-21
+ 3.037000e+0	1.976000e-21
+ 3.299000e+0	3.610000e-22
+ 4.000000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO(V3)(0.787eV)
+ 7.870000e-1
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V3)(0.787eV), Excitation
+PARAM.:  E = 0.787 eV, complete set
+UPDATED: 2010-08-10 12:33:53
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 7.870000e-1	0.000000e+0
+ 1.382000e+0	0.000000e+0
+ 1.473000e+0	2.679000e-21
+ 1.519000e+0	5.548000e-21
+ 1.569000e+0	8.398000e-21
+ 1.615000e+0	1.216000e-20
+ 1.653000e+0	1.466800e-20
+ 1.718000e+0	1.645400e-20
+ 1.760000e+0	1.447800e-20
+ 1.802000e+0	1.252100e-20
+ 1.859000e+0	8.398000e-21
+ 1.905000e+0	7.144000e-21
+ 1.977000e+0	9.120000e-21
+ 2.046000e+0	1.269200e-20
+ 2.115000e+0	1.090600e-20
+ 2.202000e+0	5.909000e-21
+ 2.286000e+0	5.358000e-21
+ 2.340000e+0	6.802000e-21
+ 2.405000e+0	5.548000e-21
+ 2.511000e+0	2.679000e-21
+ 2.626000e+0	3.401000e-21
+ 2.729000e+0	1.064000e-21
+ 2.889000e+0	1.615000e-21
+ 2.973000e+0	8.930000e-22
+ 3.046000e+0	3.610000e-22
+ 4.000000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO(V4)(1.04eV)
+ 1.040000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V4)(1.04eV), Excitation
+PARAM.:  E = 1.04 eV, complete set
+UPDATED: 2010-08-10 12:35:09
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 1.040000e+0	0.000000e+0
+ 1.514000e+0	0.000000e+0
+ 1.571000e+0	4.294000e-21
+ 1.640000e+0	7.353000e-21
+ 1.724000e+0	1.164700e-20
+ 1.781000e+0	1.290100e-20
+ 1.876000e+0	1.039300e-20
+ 1.964000e+0	4.484000e-21
+ 2.017000e+0	3.230000e-21
+ 2.101000e+0	5.548000e-21
+ 2.185000e+0	6.802000e-21
+ 2.276000e+0	3.762000e-21
+ 2.368000e+0	1.615000e-21
+ 2.470000e+0	3.230000e-21
+ 2.554000e+0	1.615000e-21
+ 2.800000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO(V5)(1.3eV)
+ 1.300000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V5)(1.3eV), Excitation
+PARAM.:  E = 1.3 eV, complete set
+UPDATED: 2010-08-10 12:36:05
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 1.300000e+0	0.000000e+0
+ 1.608000e+0	0.000000e+0
+ 1.662000e+0	2.869000e-21
+ 1.815000e+0	6.802000e-21
+ 1.914000e+0	8.968000e-21
+ 2.044000e+0	4.123000e-21
+ 2.159000e+0	8.930000e-22
+ 2.285000e+0	3.401000e-21
+ 2.400000e+0	1.786000e-21
+ 2.522000e+0	3.610000e-22
+ 2.568000e+0	7.220000e-22
+ 2.700000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO(V6)(1.54eV)
+ 1.540000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V6)(1.54eV), Excitation
+PARAM.:  E = 1.54 eV, complete set
+UPDATED: 2010-08-10 12:37:06
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 1.540000e+0	0.000000e+0
+ 1.685000e+0	1.976000e-21
+ 1.868000e+0	5.016000e-21
+ 2.010000e+0	6.992000e-21
+ 2.147000e+0	3.591000e-21
+ 2.296000e+0	8.930000e-22
+ 2.453000e+0	2.337000e-21
+ 2.600000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO(V7)(1.79eV)
+ 1.790000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V7)(1.79eV), Excitation
+PARAM.:  E = 1.79 eV, complete set
+UPDATED: 2010-08-10 12:38:08
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 1.790000e+0	0.000000e+0
+ 2.006000e+0	3.401000e-21
+ 2.136000e+0	5.548000e-21
+ 2.258000e+0	4.294000e-21
+ 2.423000e+0	1.615000e-21
+ 2.484000e+0	1.254000e-21
+ 2.579000e+0	1.615000e-21
+ 2.750000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO(V8)(2.03eV)
+ 2.030000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V8)(2.03eV), Excitation
+PARAM.:  E = 2.03 eV, complete set
+UPDATED: 2010-08-10 12:39:04
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 2.030000e+0	0.000000e+0
+ 2.200000e+0	6.840000e-22
+ 2.300000e+0	1.330000e-21
+ 2.400000e+0	6.650000e-22
+ 2.500000e+0	1.140000e-22
+ 2.600000e+0	1.520000e-22
+ 2.700000e+0	9.500000e-23
+ 2.800000e+0	3.800000e-23
+ 2.900000e+0	5.700000e-23
+ 3.000000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO(V9)(2.27eV)
+ 2.270000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V9)(2.27eV), Excitation
+PARAM.:  E = 2.27 eV, complete set
+UPDATED: 2010-08-10 12:40:18
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 2.270000e+0	0.000000e+0
+ 2.300000e+0	6.800000e-23
+ 2.400000e+0	6.650000e-22
+ 2.500000e+0	5.130000e-22
+ 2.600000e+0	8.200000e-23
+ 2.700000e+0	6.800000e-23
+ 2.800000e+0	9.500000e-23
+ 2.900000e+0	0.000000e+0
+ 3.000000e+0	0.000000e+0
+ 5.000000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO(V10)(2.51eV)
+ 2.510000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO(V10)(2.51eV), Excitation
+PARAM.:  E = 2.51 eV, complete set
+UPDATED: 2010-08-10 12:41:51
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 2.510000e+0	0.000000e+0
+ 2.520000e+0	1.140000e-22
+ 2.600000e+0	3.990000e-22
+ 2.700000e+0	1.330000e-22
+ 2.800000e+0	5.700000e-23
+ 2.900000e+0	7.600000e-23
+ 3.000000e+0	0.000000e+0
+ 5.000000e+0	0.000000e+0
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO*(6.22eV)
+ 6.220000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO*(6.22eV), Excitation
+PARAM.:  E = 6.22 eV, complete set
+COMMENT: Sawada A3Pi.
+UPDATED: 2010-08-10 12:43:15
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 6.220000e+0	0.000000e+0
+ 7.100000e+0	1.000000e-21
+ 7.400000e+0	3.000000e-21
+ 8.000000e+0	6.400000e-21
+ 8.500000e+0	7.800000e-21
+ 9.000000e+0	9.700000e-21
+ 1.000000e+1	1.080000e-20
+ 1.100000e+1	1.100000e-20
+ 1.200000e+1	1.030000e-20
+ 1.500000e+1	7.000000e-21
+ 2.000000e+1	4.100000e-21
+ 2.400000e+1	3.000000e-21
+ 3.000000e+1	2.400000e-21
+ 4.000000e+1	2.050000e-21
+ 6.000000e+1	1.750000e-21
+ 8.000000e+1	1.500000e-21
+ 1.000000e+2	1.300000e-21
+-----------------------------
+
+EXCITATION
+CO -> CO*(6.8eV)
+ 6.800000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO*(6.8eV), Excitation
+PARAM.:  E = 6.8 eV, complete set
+COMMENT: Lin A PRIME 3 SIGMA.
+UPDATED: 2010-08-10 12:44:37
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 6.800000e+0	0.000000e+0
+ 6.900000e+0	3.500000e-23
+ 7.400000e+0	3.500000e-22
+ 8.759000e+0	3.115000e-21
+ 9.691000e+0	4.585000e-21
+ 1.054000e+1	5.215000e-21
+ 1.116000e+1	5.390000e-21
+ 1.219000e+1	5.180000e-21
+ 1.544000e+1	4.270000e-21
+ 2.429000e+1	2.030000e-21
+ 4.006000e+1	5.600000e-22
+ 6.104000e+1	1.750000e-22
+ 1.000000e+2	0.000000e+0
+-----------------------------
+
+EXCITATION
+CO -> CO*(7.9eV)
+ 7.900000e+0
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO*(7.9eV), Excitation
+PARAM.:  E = 7.9 eV, complete set
+COMMENT: Sawada A1Pi.
+UPDATED: 2010-08-10 12:46:07
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 7.900000e+0	0.000000e+0
+ 9.000000e+0	1.100000e-21
+ 1.000000e+1	2.000000e-21
+ 1.250000e+1	3.000000e-21
+ 1.500000e+1	3.700000e-21
+ 2.000000e+1	4.250000e-21
+ 2.700000e+1	4.400000e-21
+ 4.000000e+1	4.250000e-21
+ 6.000000e+1	3.800000e-21
+ 8.000000e+1	3.500000e-21
+ 1.000000e+2	3.250000e-21
+-----------------------------
+
+EXCITATION
+CO -> CO*(10.4eV)
+ 1.040000e+1
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO*(10.4eV), Excitation
+PARAM.:  E = 10.4 eV, complete set
+COMMENT: Sawada B3Sigma.
+UPDATED: 2010-08-10 12:47:40
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 1.040000e+1	0.000000e+0
+ 1.200000e+1	3.500000e-22
+ 1.400000e+1	7.000000e-22
+ 1.600000e+1	8.200000e-22
+ 1.800000e+1	6.200000e-22
+ 2.100000e+1	4.500000e-22
+ 2.500000e+1	2.500000e-22
+ 3.500000e+1	1.450000e-22
+ 5.000000e+1	1.300000e-22
+ 7.000000e+1	1.200000e-22
+ 1.000000e+2	1.100000e-22
+-----------------------------
+
+EXCITATION
+CO -> CO*(10.6eV)
+ 1.060000e+1
+SPECIES: e / CO
+PROCESS: E + CO -> E + CO*(10.6eV), Excitation
+PARAM.:  E = 10.6 eV, complete set
+COMMENT: Sawada C1Sigma + E1Pi.
+UPDATED: 2010-08-10 12:49:03
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 1.060000e+1	0.000000e+0
+ 1.200000e+1	5.600000e-22
+ 1.500000e+1	1.430000e-21
+ 2.000000e+1	2.270000e-21
+ 2.500000e+1	2.700000e-21
+ 5.000000e+1	2.700000e-21
+ 1.000000e+2	2.300000e-21
+-----------------------------
+
+EXCITATION
+CO -> C+O
+ 1.350000e+1
+SPECIES: e / CO
+PROCESS: E + CO -> E + C+O, Excitation
+PARAM.:  E = 13.5 eV, complete set
+COMMENT: Sawada 13.5 eV energy loss [dissociative - see Cosby (1993)].
+UPDATED: 2010-08-10 12:50:57
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 1.350000e+1	0.000000e+0
+ 1.450000e+1	1.350000e-21
+ 1.700000e+1	3.000000e-21
+ 2.000000e+1	4.050000e-21
+ 3.000000e+1	5.400000e-21
+ 4.000000e+1	5.625000e-21
+ 6.000000e+1	5.400000e-21
+ 8.000000e+1	5.250000e-21
+ 1.000000e+2	4.875000e-21
+-----------------------------
+
+IONIZATION
+CO -> CO^+
+ 1.401000e+1
+SPECIES: e / CO
+PROCESS: E + CO -> E + E + CO+, Ionization
+PARAM.:  E = 14.01 eV, complete set
+COMMENT: Rapp ionization.
+UPDATED: 2010-08-10 12:55:01
+COLUMNS: Energy (eV) | Cross section (m2)
+-----------------------------
+ 1.401000e+1	0.000000e+0
+ 1.450000e+1	2.730000e-22
+ 1.600000e+1	1.060000e-21
+ 1.700000e+1	1.770000e-21
+ 1.800000e+1	2.540000e-21
+ 1.900000e+1	3.400000e-21
+ 2.000000e+1	4.280000e-21
+ 2.200000e+1	6.000000e-21
+ 2.400000e+1	7.700000e-21
+ 2.800000e+1	1.090000e-20
+ 3.200000e+1	1.380000e-20
+ 4.000000e+1	1.790000e-20
+ 5.000000e+1	2.120000e-20
+ 7.000000e+1	2.500000e-20
+ 1.000000e+2	2.650000e-20
+-----------------------------
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

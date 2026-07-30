@@ -1,0 +1,1233 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tabularx}
+
+\title{Physics of the Electron-Impact Cross-Section Model}
+\date{}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+\section{What the Model Calculates}
+
+The model treats two electron-impact processes:
+\[
+e^- + M \longrightarrow e^- + M^*
+\]
+for electronic excitation, and
+\[
+e^- + M \longrightarrow 2e^- + M^+
+\]
+for single ionization. The incident electron has kinetic energy \(T\).
+An excitation channel has threshold \(W_n\), while an ionization channel has
+binding energy \(B_i\).
+
+The calculation has two distinct layers:
+\begin{enumerate}
+    \item an electronic-structure calculation produces orbitals, energies,
+    oscillator strengths, and transition densities;
+    \item a scattering model converts those quantities into
+    \(\sigma(T)\).
+\end{enumerate}
+
+This separation matters. PySCF describes the target molecule; BEf, GOS,
+Ochkur--Rudge, BEB, and BED describe the collision with the incident
+electron. The scattering layer follows the Bethe/GOS framework and its
+binary-encounter and exchange extensions
+\cite{bethe1930,inokuti1971,ochkur1964,kimrudd1994,kim2001}.
+
+\section{Notation and Units}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule
+Symbol & Meaning & Unit \\
+\midrule
+\(T\) & Incident electron kinetic energy & eV \\
+\(T_e\) & Maxwellian electron temperature & eV \\
+\(W_n\) & Threshold of excitation state \(n\) & eV \\
+\(I\) & First ionization potential & eV \\
+\(B_i\) & Binding energy of occupied orbital \(i\) & eV \\
+\(U_i\) & Mean kinetic energy of occupied orbital \(i\) & eV \\
+\(N_i\) & Occupation of orbital \(i\) & dimensionless \\
+\(f_n\) & Optical oscillator strength & dimensionless \\
+\(\mathbf{K}\) & Momentum transfer & \(a_0^{-1}\) \\
+\(\sigma\) & Cross section & \(\mathrm{\AA}^2\) \\
+\(k(T_e)\) & Maxwellian rate coefficient & \(\mathrm{m}^3\,\mathrm{s}^{-1}\) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+PySCF works internally in atomic units. The conversions used by the model
+are
+\[
+1\ E_h = 27.211386\ \mathrm{eV},
+\qquad
+1\ a_0^2 = 0.2800285\ \mathrm{\AA}^2,
+\]
+and
+\[
+1\ \mathrm{\AA}^2=10^{-20}\ \mathrm{m}^2.
+\]
+
+\section{Complete Calculation Sequence}
+
+The unified pipeline follows this order:
+\begin{enumerate}
+    \item resolve a registry label or parse a SMILES string;
+    \item construct a molecular geometry, charge, spin, basis, and energy grid;
+    \item solve the ground-state electronic structure;
+    \item determine the first ionization threshold;
+    \item solve the required TDDFT, TDHF, or TDA response equations;
+    \item turn response states into excitation or ionization channels;
+    \item calculate one cross-section curve for each channel;
+    \item sum the channels on the common incident-energy grid;
+    \item optionally average \(\sigma v\) over a Maxwellian distribution.
+\end{enumerate}
+
+The excitation and ionization branches share the first ideas, but they use
+different electronic references and different scattering formulas. The next
+sections follow each step in detail.
+
+\subsection*{Normal unified-pipeline settings}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lllX@{}}
+\toprule
+Branch & Setting & Normal value & Meaning \\
+\midrule
+Excitation & XC & CAM-B3LYP & Ground-state KS and TDDFT response \\
+Excitation & Basis & aug-cc-pVTZ & Species entries may override it \\
+Excitation & Roots & 40 & Requested TDDFT states \\
+Excitation & Born route & Numerical GOS & Finite-\(K\) transition form factor \\
+Excitation & Band width & 0.35 eV & Franck--Condon threshold envelope \\
+Excitation & Extra channels & Enabled & Forbidden singlets and closed-shell triplets \\
+Ionization & Default level & Hybrid & Calculates BED and GOS-BED \\
+Ionization & Basis & aug-cc-pVTZ & Starting orbital basis \\
+Ionization & Binding method & Koopmans & \(B_i=-\epsilon_i\) \\
+Ionization & Diffuse functions & 4 & Added per \(s\) and \(p\) channel in GOS route \\
+Ionization & Orientation order & \(L=6\) & 91 directions in finite-\(K\) GOS variants \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+These are pipeline settings, not hidden alternatives. A registry entry or an
+explicit Python keyword can replace them before the calculation begins.
+
+\section{Stage 1: Molecular Target}
+
+\subsection{Step 1: Resolve the molecular input}
+
+A registry label such as \texttt{CO2} resolves to a stored species record.
+That record can contain an experimental geometry, an experimental first
+ionization potential, a basis, a spin, and species-specific channel settings.
+
+Any other input is interpreted as a SMILES string
+\cite{weininger1988}. RDKit parses the connectivity and adds implicit
+hydrogen atoms \cite{rdkit}. If parsing fails, the calculation stops before
+PySCF is called.
+
+\subsection{Step 2: Build the geometry}
+
+For excitation through the unified pipeline, a registered species uses its
+stored geometry. An arbitrary SMILES string is embedded in three dimensions
+and optimized with MMFF \cite{halgren1996}. The optional
+\texttt{geom="opt"} setting performs a subsequent KS/geomeTRIC optimization
+\cite{wang2016}.
+
+The ionization package currently builds its own geometry from the SMILES
+string. It uses MMFF when parameters exist and UFF otherwise
+\cite{halgren1996,rappe1992}. Therefore the stored registry geometry directly
+controls excitation, while the standard ionization route reconstructs the
+geometry from SMILES.
+
+\subsection{Step 3: Determine charge and spin}
+
+The molecular charge comes from the SMILES representation in the excitation
+solver. If no spin is supplied, the excitation solver uses electron-count
+parity:
+\[
+2S =
+\begin{cases}
+0, & N_e\ \text{even},\\
+1, & N_e\ \text{odd}.
+\end{cases}
+\]
+
+The ionization geometry helper instead uses the number of radical electrons
+reported by RDKit unless a spin is given explicitly. PySCF's
+\texttt{spin} value is \(N_\alpha-N_\beta=2S\), not the multiplicity
+\(2S+1\).
+
+\section{Stage 2: Ground-State Electronic Structure}
+
+\subsection{Excitation reference}
+
+The excitation branch uses Kohn--Sham density-functional theory
+\cite{hohenberg1964,kohn1965}:
+\begin{itemize}
+    \item RKS for a closed-shell target;
+    \item UKS for an open-shell target.
+\end{itemize}
+The normal pipeline functional is CAM-B3LYP \cite{yanai2004} and the
+normal basis is aug-cc-pVTZ, from the correlation-consistent family with
+diffuse augmentation \cite{dunning1989,kendall1992}, unless a species entry
+or user override changes it.
+
+The SCF equations are iterated until the density and total energy converge.
+The result contains molecular-orbital coefficients \(C_{\mu p}\), orbital
+energies \(\epsilon_p\), occupations, and the total energy \(E(M)\).
+PySCF supplies the SCF, response, and AO-integral implementations used here
+\cite{sun2018,sun2020}.
+
+\subsection{Ionization reference}
+
+The BEB/BED branch uses Hartree--Fock:
+\begin{itemize}
+    \item RHF for a closed-shell target;
+    \item UHF for an open-shell target.
+\end{itemize}
+
+The separate GOS response driver uses RHF/UHF by default. It can use
+RKS/UKS when an XC functional is explicitly requested, or ROHF converted to
+UHF orbitals for an explicitly selected open-shell reference.
+
+\subsection{Diffuse basis augmentation}
+
+Finite-\(K\) response and continuum-like pseudo-states require diffuse
+orbitals. When diffuse augmentation is enabled, the smallest exponent
+\(\zeta_l\) for angular momentum \(l\) is extended as
+\[
+\zeta_{l,j}=\frac{\zeta_l}{\beta^j},
+\qquad j=1,\ldots,n_{\mathrm{diffuse}}.
+\]
+The GOS ionization driver normally adds four \(s\)- and \(p\)-type diffuse
+functions per element with \(\beta=3\).
+
+No alternate basis or functional is substituted when a calculation fails.
+The requested electronic-structure method must converge.
+
+\section{Stage 3: Thresholds and Orbital Quantities}
+
+\subsection{First ionization potential for excitation}
+
+If a registry or user value is supplied, it is used directly as \(I\).
+Otherwise the excitation branch performs a vertical \(\Delta\)SCF
+calculation at the same geometry, following the total-energy-difference
+view of an ionized hole state \cite{bagus1965}:
+\[
+I_{\Delta\mathrm{SCF}}=E(M^+)-E(M).
+\]
+The cation gets the electron-count-parity spin unless a separate method
+defines it. A nonpositive result is rejected.
+
+The first ionization potential has two jobs in excitation:
+\begin{enumerate}
+    \item it separates bound excitation states, \(W_n<I\), from
+    ionizing states;
+    \item it can be used as the binding scale in the BE correction.
+\end{enumerate}
+
+\subsection{Orbital binding energy}
+
+For the default ionization method, Koopmans' approximation
+\cite{koopmans1934} gives
+\[
+B_i=-\epsilon_i.
+\]
+The least-bound occupied orbital is the HOMO and sets the first Koopmans
+threshold.
+
+For the BEB/BED route, \texttt{ip\_method="delta\_scf"} replaces the HOMO
+binding with
+\[
+B_{\mathrm{HOMO}}=E(M^+)-E(M).
+\]
+The closed-shell-only EOM-IP option assigns calculated ionization roots to
+orbitals using the largest one-hole amplitude
+\cite{stanton1993}. EOM-IP is available on the direct BEB/BED route, not the
+GOS/hybrid threshold routine.
+
+The GOS driver accepts a supplied \(I\), Koopmans \(I\), or
+\(\Delta\)SCF \(I\). A supplied registry ionization potential affects this
+GOS branch; the ordinary BEB/BED branch continues to use its selected
+\texttt{ip\_method}.
+
+\subsection{Orbital kinetic energy and occupation}
+
+For orbital \(\phi_i\),
+\[
+U_i =
+\left\langle \phi_i \middle|
+-\frac{1}{2}\nabla^2
+\middle| \phi_i \right\rangle .
+\]
+In an AO basis this is evaluated as
+\[
+U_i=\sum_{\mu\nu}C_{\mu i}T_{\mu\nu}C_{\nu i}.
+\]
+
+A closed-shell spatial orbital has \(N_i=2\). An open-shell spin orbital has
+\(N_i=1\). These values set the magnitude of the BEB and BED cross sections.
+
+\section{Excitation Calculation: Step by Step}
+
+\subsection{Step 1: Solve the linear-response problem}
+
+The converged KS reference is passed to linear-response TDDFT
+\cite{runge1984}. For each requested root \(n\), PySCF returns
+\[
+\left(W_n, X^n_{ia},Y^n_{ia}\right),
+\]
+where \(i\) labels occupied orbitals and \(a\) labels virtual orbitals.
+It also returns the length-gauge oscillator strength \(f_n\).
+
+Unconverged response roots are excluded. A dipole-allowed bound channel must
+satisfy
+\[
+f_n>f_{\min},
+\qquad
+0<W_n<I.
+\]
+The default threshold is \(f_{\min}=10^{-3}\).
+
+\subsection{Step 2: Associate a binding scale with each state}
+
+The occupied-hole weight of state \(n\) is obtained from the TDDFT
+excitation amplitudes:
+\[
+h^n_i=\sum_a\left|X^n_{ia}\right|^2.
+\]
+For an open shell, alpha and beta blocks are examined separately. The
+occupied orbital with the largest weight supplies the channel binding scale
+\[
+B_n=-\epsilon_{i_{\max}}.
+\]
+If that value is missing or lies below the excitation threshold
+\(W_n\), the code uses \(I\). The \texttt{b\_mode="ip"} option forces
+\(B_n=I\) for every channel.
+
+\subsection{Step 3: Apply optional reference-state information}
+
+Registry data can contain evaluated oscillator strengths. Calculated states
+are grouped only when their energies agree within \(0.01\) eV and their
+dominant-hole binding scales agree within \(0.2\) eV.
+
+The Hungarian assignment algorithm matches reference bands to calculated
+groups using energy, oscillator-strength, degeneracy, and polarization
+costs. For a matched group, the component oscillator strengths are scaled
+so their sum equals the reference value. Depending on the species setting,
+the calculated threshold can either remain unchanged or be shifted to the
+reference threshold.
+
+This is an explicit curated-data correction, not a solver fallback.
+
+\subsection{Step 4: Construct the transition density}
+
+For a closed-shell singlet, the AO transition density is
+\[
+D^n_{\mu\nu}
+=
+\sqrt{2}
+\sum_{ia}
+C_{\mu i}
+\left(X^n_{ia}+Y^n_{ia}\right)
+C_{\nu a}.
+\]
+The factor \(\sqrt{2}\) accounts for the two identical spin channels.
+
+For an open shell, alpha and beta transition densities are formed
+independently and then summed:
+\[
+D^n=D^n_\alpha+D^n_\beta.
+\]
+
+\subsection{Step 5: Calculate the finite-momentum form factor}
+
+For momentum transfer \(\mathbf{K}\),
+\[
+M_n(\mathbf{K})
+=
+\sum_{\mu\nu}
+D^n_{\mu\nu}
+\left\langle\mu\middle|
+e^{i\mathbf{K}\cdot\mathbf{r}}
+\middle|\nu\right\rangle.
+\]
+
+The code evaluates the Fourier-transformed AO pair integrals with PySCF.
+This finite-momentum transition form factor is the molecular quantity that
+enters generalized-oscillator-strength theory
+\cite{bethe1930,inokuti1971,sun2020}. For excitation it uses 70 logarithmic
+momentum magnitudes from
+\(10^{-2}\) to \(60\ a_0^{-1}\) and 26 approximately uniform directions.
+The orientation average is
+\[
+\overline{|M_n(K)|^2}
+=
+\frac{1}{4\pi}
+\int |M_n(K\hat{\mathbf{K}})|^2\,d\Omega_K.
+\]
+
+\subsection{Step 6: Normalize the optical limit}
+
+The generalized oscillator strength, in the Bethe convention
+\cite{bethe1930,inokuti1971}, is
+\[
+F_n(K)
+=
+\frac{2W_n}{K^2}
+\overline{|M_n(K)|^2}
+\]
+in atomic units. At small \(K\), it must approach the optical oscillator
+strength:
+\[
+\lim_{K\to0}F_n(K)=f_n.
+\]
+
+The numerical squared form factor is therefore multiplied by
+\[
+C_n=\frac{f_n}{F_n(K_0)},
+\qquad K_0=10^{-2}\ a_0^{-1}.
+\]
+Here \(K_0\) is the lowest point of the precomputed form-factor grid; it is
+not the incident-energy-dependent kinematic lower limit used below.
+If a literature oscillator strength changed \(f_n\), the same ratio is
+carried into the finite-\(K\) form factor. This keeps the calculated GOS
+shape while enforcing the chosen optical strength.
+
+\subsection{Step 7: Determine the kinematic momentum interval}
+
+For incident energy \(T>W_n\),
+\[
+k_i=\sqrt{2T},
+\qquad
+k_f=\sqrt{2(T-W_n)}
+\]
+in atomic units. Momentum conservation permits
+\[
+K_-=|k_i-k_f|,
+\qquad
+K_+=k_i+k_f.
+\]
+These bounds are the usual first-Born momentum-transfer limits
+\cite{inokuti1971}.
+For \(T\le W_n\), the channel cross section is exactly zero.
+
+\subsection{Step 8: Integrate the GOS-Born cross section}
+
+Without exchange, the implemented orientation-averaged form is
+\[
+\sigma_n^{\mathrm{GOS}}(T)
+=
+\frac{8\pi}{k_i^2}
+\int_{\ln K_-}^{\ln K_+}
+\frac{\overline{|M_n(K)|^2}}{K^2}\,d\ln K.
+\]
+The result in \(a_0^2\) is multiplied by \(0.2800285\) to obtain
+\(\mathrm{\AA}^2\).
+
+Optional singlet exchange replaces \(1/K^2\) in the integrand by
+\[
+\frac{1}{K^2}-\frac{1}{D}+\frac{K^2}{D^2},
+\qquad
+D=k_f^2+2B_n.
+\]
+This is the direct, exchange, and interference combination used by the
+Born--Ochkur approximation \cite{ochkur1964,rudge1968}.
+
+\subsection{Step 9: Apply binary-encounter scaling}
+
+The first Born approximation is too large near threshold. The
+binary-encounter energy scaling used here follows Kim's BE scaling
+\cite{kim2001,stone2002}. Each dipole channel is multiplied by
+\[
+F_{\mathrm{BE}}(T)
+=
+\frac{T}{T+B_n+W_n}.
+\]
+The final allowed-channel curve is
+\[
+\sigma_n^{\mathrm{BEf}}(T)
+=
+\sigma_n^{\mathrm{GOS}}(T)
+\frac{T}{T+B_n+W_n}.
+\]
+The factor is less than one near threshold and approaches one as
+\(T\rightarrow\infty\).
+
+\subsection{Alternative analytic dipole route}
+
+When \texttt{born="dipole"}, the code uses a one-term plane-wave Born
+expression instead of the numerical GOS. Define
+\[
+\alpha=\sqrt{2B_n}+\sqrt{2\max(B_n-W_n,0)},
+\]
+\[
+u_{\min}=\left(\frac{k_i-k_f}{\alpha}\right)^2,
+\qquad
+u_{\max}=\left(\frac{k_i+k_f}{\alpha}\right)^2,
+\]
+and
+\[
+\mathcal{F}(u)=
+\sum_{p=1}^{5}\frac{1}{p(1+u)^p}
+-
+\ln\left(\frac{1+u}{u}\right).
+\]
+Then
+\[
+\sigma_n^{\mathrm{PWB}}
+=
+\frac{2\pi f_n}{W_n k_i^2}
+\left[\mathcal{F}(u_{\max})-\mathcal{F}(u_{\min})\right].
+\]
+The same binary-encounter factor is applied afterward.
+
+\subsection{Step 10: Optional threshold broadening}
+
+Franck--Condon broadening represents an unresolved vibronic band by seven
+nearby thresholds \(W_{n,j}\), using the Franck--Condon picture of vertical
+electronic transitions \cite{condon1926}. They span approximately
+\[
+W_n-1.5\Delta W
+\quad\text{to}\quad
+W_n+2\Delta W
+\]
+and receive normalized Gaussian weights
+\[
+p_j\propto
+\exp\left[
+-\frac{(W_{n,j}-W_n)^2}{2\Delta W^2}
+\right].
+\]
+The broadened channel is
+\[
+\sigma_n(T)=\sum_j p_j\,\sigma_n(T;W_{n,j}).
+\]
+This conserves the total channel strength while smoothing its onset.
+
+\subsection{Step 11: Dipole-forbidden singlets}
+
+A dipole-forbidden state has \(f_n\le f_{\min}\), so its \(K\to0\) optical
+limit cannot normalize the transition density. It can still have a finite
+form factor at nonzero \(K\).
+
+The code:
+\begin{enumerate}
+    \item keeps converged states with \(0<W_n<I\);
+    \item constructs their transition densities;
+    \item multiplies them by the median normalization of the allowed
+    channels;
+    \item evaluates the same finite-\(K\) Born integral and BE scaling;
+    \item discards curves whose peak is below \(10^{-5}\ \mathrm{\AA}^2\).
+\end{enumerate}
+
+\subsection{Step 12: Spin-forbidden triplets}
+
+For a closed-shell target, triplet states are calculated with triplet TDA by
+default. TDA removes the de-excitation block of the full response problem
+\cite{hirata1999} and avoids the triplet instabilities that can appear in
+full response theory. A retained state must satisfy
+\[
+W_{\min}<W_n<I,
+\]
+with \(W_{\min}=2\) eV by default.
+
+The transition density does not carry the closed-shell singlet
+\(\sqrt{2}\) factor. Its exchange-only Ochkur--Rudge cross section
+\cite{ochkur1964,rudge1968} is
+\[
+\sigma_n^{\mathrm{OR}}(T)
+=
+\frac{6\pi}
+{k_i^2\left(k_f^2+2B_n\right)^2}
+\int_{K_-}^{K_+}
+\overline{|M_n(K)|^2}\,K\,dK.
+\]
+The prefactor includes the singlet-to-triplet spin weight. Open-shell
+references do not generate these triplet channels.
+
+Some registry species explicitly request a calibrated low-threshold
+enhancement
+\[
+g(T)=1+A
+\exp\left[
+-\frac{T/W_n-1}{s}
+\right],
+\qquad T>W_n.
+\]
+It is applied only to triplet thresholds below 8 eV. Because \(A\) and \(s\)
+are species settings, this correction is not a first-principles prediction.
+
+\subsection{Step 13: Sum excitation channels}
+
+The three partial totals are
+\[
+\sigma_{\mathrm{dip}}=\sum_n\sigma_n^{\mathrm{BEf}},
+\qquad
+\sigma_{\mathrm{forb}}=\sum_m\sigma_m^{\mathrm{GOS}},
+\qquad
+\sigma_{\mathrm{trip}}=\sum_j\sigma_j^{\mathrm{OR}}.
+\]
+The reported total is
+\[
+\sigma_{\mathrm{exc}}
+=
+\sigma_{\mathrm{dip}}
++
+\sigma_{\mathrm{forb}}
++
+\sigma_{\mathrm{trip}}.
+\]
+Disabled channel classes contribute zero.
+
+\section{Ionization Calculation: Step by Step}
+
+\subsection{Step 1: Build the occupied-orbital table}
+
+The converged RHF/UHF solution is converted into one record per occupied
+orbital:
+\[
+\left(B_i,U_i,N_i\right).
+\]
+For a closed shell, each spatial orbital has \(N_i=2\). For an open shell,
+alpha and beta spin orbitals are separate records with \(N_i=1\).
+
+\subsection{Step 2: Generate continuum-like response states}
+
+The ordinary BED-input path calculates:
+\begin{itemize}
+    \item TDHF states for a closed-shell reference;
+    \item TDA states for an open-shell reference.
+\end{itemize}
+The open-shell calculation is capped at 80 states; the standard closed-shell
+request uses 200 states.
+
+For state \(n\), the fraction associated with a hole in orbital \(i\) is
+\[
+p_{ni}
+=
+\frac{\sum_a|X^n_{ia}|^2}
+{\sum_{ja}|X^n_{ja}|^2}.
+\]
+For an open shell the denominator includes both spin blocks.
+
+\subsection{Step 3: Project response strength onto each orbital}
+
+State \(n\) contributes to ionization of orbital \(i\) only when
+\[
+E_n>B_i.
+\]
+Its scaled ejected-electron energy and assigned oscillator strength are
+\[
+w_{ni}=\frac{E_n-B_i}{B_i},
+\qquad
+f_{ni}=p_{ni}f_n.
+\]
+
+The collection
+\[
+\left\{\left(w_{ni},f_{ni}\right)\right\}_n
+\]
+is the discrete approximation to the continuum dipole spectrum of orbital
+\(i\).
+
+\subsection{Step 4: Build a smooth dipole cumulative}
+
+Degenerate response states are merged. Each remaining state carries dipole
+weight
+\[
+d_{ni}=\frac{f_{ni}}{w_{ni}+1}.
+\]
+The code smooths every discrete node with a Gaussian cumulative:
+\[
+G_i(w)
+=
+\sum_n
+d_{ni}
+\Phi\left(\frac{w-w_{ni}}{s_{ni}}\right),
+\]
+where \(\Phi\) is the standard normal cumulative distribution.
+
+The width \(s_{ni}\) is the largest of:
+\begin{itemize}
+    \item one half of the local state spacing;
+    \item \(0.05(w_{ni}+1)\);
+    \item \(0.5\,p_{ni}^{(f)}(w_{ni}+1)\), where
+    \(p_{ni}^{(f)}=f_{ni}/\sum_m f_{mi}\).
+\end{itemize}
+This prevents a sparse pseudo-spectrum from appearing as a series of
+unphysical delta-function jumps while conserving total dipole weight.
+
+\subsection{Step 5: Test continuum coverage}
+
+An orbital is marked as BED-covered only when
+\[
+N_{\mathrm{states}}\ge3
+\qquad\text{and}\qquad
+\max_n(w_{ni})\ge1.5.
+\]
+These conditions ask whether the response calculation extends far enough
+above the orbital threshold to support a stable dipole reconstruction.
+
+If the conditions fail, that orbital uses BEB. This BED-to-BEB decision is a
+physical coverage rule, not an exception handler and not a response to a
+solver failure.
+
+\subsection{Step 6: Evaluate the BEB formula}
+
+The BEB model combines binary-encounter kinematics with the Bethe dipole
+high-energy limit \cite{kimrudd1994,hwang1996}. For one occupied orbital,
+define
+\[
+t=\frac{T}{B_i},
+\qquad
+u=\frac{U_i}{B_i},
+\qquad
+S_i=4\pi a_0^2N_i
+\left(\frac{R}{B_i}\right)^2,
+\]
+where \(R=13.605693\) eV. For \(t\le1\),
+\[
+\sigma_i^{\mathrm{BEB}}(T)=0.
+\]
+For \(t>1\),
+\[
+\sigma_i^{\mathrm{BEB}}(T)
+=
+\frac{S_i}{t+u+1}
+\left[
+\frac{1}{2}
+\left(1-\frac{1}{t^2}\right)\ln t
++
+\left(1-\frac{1}{t}\right)
+-
+\frac{\ln t}{t+1}
+\right].
+\]
+
+The factors have clear roles:
+\begin{itemize}
+    \item \(S_i\) fixes the orbital magnitude;
+    \item \(t=1\) is the exact orbital threshold;
+    \item \(u\) suppresses the curve for tightly moving bound electrons;
+    \item the logarithm produces the Bethe \(\ln T/T\) high-energy tail.
+\end{itemize}
+
+\subsection{Step 7: Evaluate the BED formula}
+
+BED is the differential-oscillator-strength parent model from which BEB is
+simplified \cite{kimrudd1994}. Let the captured oscillator strength be
+\[
+N_i^{(f)}=\sum_n f_{ni},
+\]
+and evaluate the dipole cumulative at the binary-encounter upper limit:
+\[
+D_i(t)=\frac{1}{N_i}
+G_i\left(\frac{t-1}{2}\right).
+\]
+The upper limit \((t-1)/2\) avoids double counting the indistinguishable
+scattered and ejected electrons.
+
+The BED cross section is
+\[
+\sigma_i^{\mathrm{BED}}(T)
+=
+\frac{S_i}{t+u+1}
+\left[
+D_i(t)\ln t
++
+\left(2-\frac{N_i^{(f)}}{N_i}\right)
+\left(
+1-\frac{1}{t}
+-
+\frac{\ln t}{t+1}
+\right)
+\right].
+\]
+BED differs from BEB by replacing the fixed dipole assumption with the
+calculated response spectrum. Molecular applications and the orbital
+construction are discussed by Hwang, Kim, and Rudd \cite{hwang1996}.
+
+\subsection{Step 8: Sum the ordinary BEB or BED curve}
+
+The molecular curve is
+\[
+\sigma_{\mathrm{ion}}(T)=\sum_i\sigma_i(T).
+\]
+
+The public levels behave as follows:
+\begin{itemize}
+    \item \texttt{beb}: every occupied orbital uses BEB;
+    \item \texttt{bed}: each covered orbital uses BED and each sparse
+    orbital uses BEB.
+\end{itemize}
+
+A separate relativistic BEB function in the calculation package implements
+the relativistic extension of Kim, Santos, and Parente
+\cite{kim2000}. It matters mainly when the incident energy becomes
+relativistic; it is not the normal unified-pipeline level.
+Thus the public \texttt{bed} result is a coverage-controlled orbital mixture,
+not a demand that every orbital use BED.
+
+\section{Diffuse Response and the Public GOS-BED Route}
+
+\subsection{Step 1: Build the diffuse reference}
+
+The GOS driver augments the basis, solves RHF/UHF or the explicitly selected
+DFT reference, determines \(I\), and requests the full number of
+occupied-to-virtual response roots unless \texttt{nstates} limits it.
+Closed shells use TDHF or TDDFT. Open shells use unrestricted TDHF or TDDFT.
+There is no automatic TDA retry.
+
+\subsection{Step 2: Recompute orbital channel weights}
+
+The public \texttt{gos-bed} path calls the response-derived BED builder. It
+extracts \(B_i\), \(U_i\), \(N_i\), response energies \(E_n\), oscillator
+strengths \(f_n\), and normalized hole weights \(p_{ni}\). If a corrected
+first ionization potential was supplied, it replaces the least-bound
+orbital threshold.
+
+It then repeats
+\[
+w_{ni}=\frac{E_n-B_i}{B_i},
+\qquad
+f_{ni}=p_{ni}f_n,
+\]
+the smoothing step, the \(3\)-state/\(w_{\max}=1.5\) coverage test, and the
+per-orbital BED/BEB sum.
+
+The name ``GOS-BED'' identifies this diffuse molecular response route in the
+public interface. In the current implementation, the public
+\texttt{exchange="bed"} branch does not integrate the finite-\(K\) form
+factors themselves; finite-\(K\) integration belongs to the separate
+GOS-Born variants described next.
+
+\section{Finite-\(K\) GOS-Born Ionization Variants}
+
+The GOS driver can also calculate direct and Born--Ochkur ionization curves,
+using the same generalized-oscillator-strength foundation as the excitation
+route \cite{bethe1930,inokuti1971,ochkur1964}.
+These variants are implemented in the same module but are not the curve
+returned by the public \texttt{gos-bed} level.
+
+\subsection{Step 1: Keep ionizing pseudo-states}
+
+Only response states above the first ionization threshold are retained:
+\[
+E_n>I.
+\]
+Their transition form factors are evaluated on 160 logarithmic momentum
+magnitudes. With the normal spherical order \(L=6\), the orientation grid
+contains
+\[
+(L+1)(2L+1)=91
+\]
+directions.
+
+\subsection{Step 2: Form the generalized oscillator strength}
+
+For state \(n\),
+\[
+F_n(K)
+=
+\frac{2E_n}{K^2}
+\overline{|\varepsilon_n(K)|^2}.
+\]
+
+\subsection{Step 3: Integrate each pseudo-state}
+
+At incident energy \(T\), the direct plane-wave Born contribution is
+\[
+\sigma_n^{\mathrm{PWBA}}
+=
+\frac{2\pi}{T E_n}
+\int_{\ln K_{\min}}^{\ln K_{\max}}
+F_n(K)\,d\ln K.
+\]
+
+For Born--Ochkur exchange, the integrand is multiplied by
+\[
+1+R^2-R,
+\qquad
+R=\frac{K^2}{2(T-E_n+I)}.
+\]
+The exchange curve keeps only
+\[
+E_n<\frac{T+I}{2},
+\]
+which chooses the ejected electron as the slower outgoing electron and
+avoids double counting the exchange-symmetric region. The direct PWBA curve
+instead keeps all \(E_n<T\).
+
+\subsection{Step 4: Sum pseudo-states}
+
+The direct or exchange molecular curve is
+\[
+\sigma(T)=\sum_n\sigma_n(T)
+\]
+over the pseudo-states that satisfy the appropriate energy bound.
+
+\section{Hybrid Ionization Selection}
+
+The \texttt{hybrid} level calculates both:
+\begin{enumerate}
+    \item the ordinary orbital BED/BEB mixture;
+    \item the diffuse-response GOS-BED curve.
+\end{enumerate}
+
+For the ordinary orbital set, define
+\[
+C_{\mathrm{BED}}
+=
+\frac{N_{\mathrm{covered}}}{N_{\mathrm{occupied}}}.
+\]
+The code selects GOS-BED when
+\[
+C_{\mathrm{BED}}<0.30.
+\]
+Otherwise it returns ordinary BED. Both curves are calculated before this
+choice, so \texttt{hybrid} is normally the most expensive ionization level.
+
+This selector responds to physical spectrum coverage. By contrast, an SCF,
+basis, or response failure stops the calculation; it does not cause the
+hybrid selector to return another method.
+
+\section{Maxwellian Rate Coefficients: Step by Step}
+
+The plasma rate coefficient is
+\[
+k(T_e)
+=
+\left\langle\sigma v\right\rangle
+=
+\int
+\sigma(v)\,v\,
+f_M(\mathbf{v};T_e)\,d^3v.
+\]
+
+Maxwellian averaging of collision data is standard in plasma rate
+construction \cite{burgess1992}. The code evaluates this integral with a
+reproducible three-dimensional Sobol quasi-Monte Carlo sample
+\cite{sobol1967,virtanen2020}:
+\begin{enumerate}
+    \item draw a standard normal vector
+    \(\mathbf{z}\sim\mathcal{N}(\mathbf{0},\mathbf{I})\);
+    \item convert it to a sampled collision energy,
+    \[
+    E=\frac{1}{2}|\mathbf{z}|^2T_e;
+    \]
+    \item convert it to physical speed,
+    \[
+    v=|\mathbf{z}|
+    \sqrt{\frac{eT_e}{m_e}};
+    \]
+    \item interpolate the tabulated cross section at \(E\);
+    \item average the product,
+    \[
+    k(T_e)\approx
+    \frac{1}{N_s}
+    \sum_{s=1}^{N_s}\sigma(E_s)v_s.
+    \]
+\end{enumerate}
+
+The project adapter uses \(131072\) samples by default and converts
+\(\mathrm{\AA}^2\) to \(\mathrm{m}^2\) before averaging.
+
+The cross-section grid must extend beyond the important Maxwellian tail.
+The practical condition used by the project is
+\[
+E_{\max}\ge10\max(T_e).
+\]
+If the grid is shorter, the rate depends too strongly on the final tabulated
+cross section.
+
+\section{How to Read a Calculated Curve}
+
+\subsection{Below threshold}
+
+Every individual process is exactly zero below its threshold. A total curve
+can begin at the lowest excitation energy or the least orbital binding
+energy.
+
+\subsection{Near threshold}
+
+The outgoing momentum \(k_f\) is small. First-order Born theory is weakest
+here. BE scaling suppresses the dipole Born excess, but temporary negative-ion
+resonances and detailed nuclear motion are not generated by this model.
+
+\subsection{Around the peak}
+
+The peak reflects a competition between increasing outgoing phase space and
+the decreasing interaction time of a faster incident electron. Its height is
+controlled mainly by oscillator strength for excitation and by
+\((B_i,U_i,N_i)\) plus dipole strength for ionization.
+
+\subsection{At high energy}
+
+The Born/Bethe limit dominates \cite{bethe1930,inokuti1971}. Ionization
+approaches a \(\ln T/T\)-type tail, and BE scaling approaches one.
+
+\section{Main Sources of Uncertainty}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Source & Effect \\
+\midrule
+Geometry & Changes orbitals, excitation energies, and state character. \\
+Basis and diffuse functions & Control Rydberg and continuum-like response coverage. \\
+Functional or HF reference & Changes orbital energies, oscillator strengths, and transition densities. \\
+Spin assignment & Selects the electronic reference and allowed response channels. \\
+Number of response roots & Controls high-energy dipole coverage for BED and GOS. \\
+Born approximation & Misses strong near-threshold distortion and resonances. \\
+Exchange approximation & Ochkur--Rudge is first order, especially uncertain near threshold. \\
+Reference overrides & Improve selected thresholds or strengths but make those channels partly data-anchored. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Processes Not Included Automatically}
+
+The reported excitation and ionization totals do not automatically include:
+\begin{itemize}
+    \item elastic momentum-transfer scattering;
+    \item rotational or pure vibrational excitation;
+    \item dissociation unless represented through a supplied electronic
+    channel;
+    \item attachment or temporary-negative-ion resonances;
+    \item double ionization except for optional gross charge weighting in
+    specialized analysis;
+    \item plasma screening, target temperature, or collisional broadening.
+\end{itemize}
+
+\section{Route Summary}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}lXXX@{}}
+\toprule
+Route & Electronic input & Collision physics & Main limitation \\
+\midrule
+Dipole BEf & \(W_n,f_n,B_n\) & Optical Born plus BE scaling & Limited finite-\(K\) detail \\
+Numerical GOS excitation & Transition density & Finite-\(K\) Born plus BE scaling & First-order scattering \\
+Forbidden singlet & Finite-\(K\) density & Non-optical GOS Born & Indirect normalization \\
+Triplet & Triplet TDA density & Ochkur--Rudge exchange & First-order exchange \\
+BEB & \(B_i,U_i,N_i\) & Binary encounter plus Bethe tail & No calculated dipole spectrum \\
+BED & Orbital dipole spectrum & BEB kinematics plus dipole integral & Needs continuum coverage \\
+GOS-BED & Diffuse TD response & Response-derived orbital BED/BEB & Expensive response calculation \\
+Hybrid & BED and GOS-BED & Coverage-based selection & Calculates both routes \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{References}
+
+\begin{thebibliography}{99}
+
+\bibitem{weininger1988}
+D. Weininger,
+``SMILES, a chemical language and information system. 1. Introduction to
+methodology and encoding rules,''
+\textit{J. Chem. Inf. Comput. Sci.} \textbf{28}, 31--36 (1988).
+\href{https://doi.org/10.1021/ci00057a005}{doi:10.1021/ci00057a005}.
+
+\bibitem{rdkit}
+G. Landrum and RDKit contributors,
+\textit{RDKit: Open-Source Cheminformatics Software}.
+\url{https://www.rdkit.org/}.
+
+\bibitem{halgren1996}
+T. A. Halgren,
+``Merck molecular force field. I. Basis, form, scope, parameterization, and
+performance of MMFF94,''
+\textit{J. Comput. Chem.} \textbf{17}, 490--519 (1996).
+
+\bibitem{rappe1992}
+A. K. Rapp\'e, C. J. Casewit, K. S. Colwell, W. A. Goddard III, and
+W. M. Skiff,
+``UFF, a full periodic table force field for molecular mechanics and
+molecular dynamics simulations,''
+\textit{J. Am. Chem. Soc.} \textbf{114}, 10024--10035 (1992).
+\href{https://doi.org/10.1021/ja00051a040}{doi:10.1021/ja00051a040}.
+
+\bibitem{wang2016}
+L.-P. Wang and C. Song,
+``Geometry optimization made simple with translation and rotation
+coordinates,''
+\textit{J. Chem. Phys.} \textbf{144}, 214108 (2016).
+\href{https://doi.org/10.1063/1.4952956}{doi:10.1063/1.4952956}.
+
+\bibitem{hohenberg1964}
+P. Hohenberg and W. Kohn,
+``Inhomogeneous electron gas,''
+\textit{Phys. Rev.} \textbf{136}, B864--B871 (1964).
+\href{https://doi.org/10.1103/PhysRev.136.B864}{doi:10.1103/PhysRev.136.B864}.
+
+\bibitem{kohn1965}
+W. Kohn and L. J. Sham,
+``Self-consistent equations including exchange and correlation effects,''
+\textit{Phys. Rev.} \textbf{140}, A1133--A1138 (1965).
+\href{https://doi.org/10.1103/PhysRev.140.A1133}{doi:10.1103/PhysRev.140.A1133}.
+
+\bibitem{runge1984}
+E. Runge and E. K. U. Gross,
+``Density-functional theory for time-dependent systems,''
+\textit{Phys. Rev. Lett.} \textbf{52}, 997--1000 (1984).
+\href{https://doi.org/10.1103/PhysRevLett.52.997}{doi:10.1103/PhysRevLett.52.997}.
+
+\bibitem{yanai2004}
+T. Yanai, D. P. Tew, and N. C. Handy,
+``A new hybrid exchange--correlation functional using the
+Coulomb-attenuating method (CAM-B3LYP),''
+\textit{Chem. Phys. Lett.} \textbf{393}, 51--57 (2004).
+\href{https://doi.org/10.1016/j.cplett.2004.06.011}{doi:10.1016/j.cplett.2004.06.011}.
+
+\bibitem{dunning1989}
+T. H. Dunning Jr.,
+``Gaussian basis sets for use in correlated molecular calculations. I. The
+atoms boron through neon and hydrogen,''
+\textit{J. Chem. Phys.} \textbf{90}, 1007--1023 (1989).
+\href{https://doi.org/10.1063/1.456153}{doi:10.1063/1.456153}.
+
+\bibitem{kendall1992}
+R. A. Kendall, T. H. Dunning Jr., and R. J. Harrison,
+``Electron affinities of the first-row atoms revisited. Systematic basis
+sets and wave functions,''
+\textit{J. Chem. Phys.} \textbf{96}, 6796--6806 (1992).
+\href{https://doi.org/10.1063/1.462569}{doi:10.1063/1.462569}.
+
+\bibitem{hirata1999}
+S. Hirata and M. Head-Gordon,
+``Time-dependent density functional theory within the Tamm--Dancoff
+approximation,''
+\textit{Chem. Phys. Lett.} \textbf{314}, 291--299 (1999).
+\href{https://doi.org/10.1016/S0009-2614(99)01149-5}{doi:10.1016/S0009-2614(99)01149-5}.
+
+\bibitem{koopmans1934}
+T. Koopmans,
+``\"Uber die Zuordnung von Wellenfunktionen und Eigenwerten zu den einzelnen
+Elektronen eines Atoms,''
+\textit{Physica} \textbf{1}, 104--113 (1934).
+\href{https://doi.org/10.1016/S0031-8914(34)90011-2}{doi:10.1016/S0031-8914(34)90011-2}.
+
+\bibitem{bagus1965}
+P. S. Bagus,
+``Self-consistent-field wave functions for hole states of some Ne-like and
+Ar-like ions,''
+\textit{Phys. Rev.} \textbf{139}, A619--A634 (1965).
+\href{https://doi.org/10.1103/PhysRev.139.A619}{doi:10.1103/PhysRev.139.A619}.
+
+\bibitem{stanton1993}
+J. F. Stanton and R. J. Bartlett,
+``The equation of motion coupled-cluster method. A systematic biorthogonal
+approach to molecular excitation energies, transition probabilities, and
+excited state properties,''
+\textit{J. Chem. Phys.} \textbf{98}, 7029--7039 (1993).
+\href{https://doi.org/10.1063/1.464746}{doi:10.1063/1.464746}.
+
+\bibitem{sun2018}
+Q. Sun \textit{et al.},
+``PySCF: the Python-based simulations of chemistry framework,''
+\textit{WIREs Comput. Mol. Sci.} \textbf{8}, e1340 (2018).
+\href{https://doi.org/10.1002/wcms.1340}{doi:10.1002/wcms.1340}.
+
+\bibitem{sun2020}
+Q. Sun \textit{et al.},
+``Recent developments in the PySCF program package,''
+\textit{J. Chem. Phys.} \textbf{153}, 024109 (2020).
+\href{https://doi.org/10.1063/5.0006074}{doi:10.1063/5.0006074}.
+
+\bibitem{bethe1930}
+H. Bethe,
+``Zur Theorie des Durchgangs schneller Korpuskularstrahlen durch Materie,''
+\textit{Ann. Phys.} \textbf{397}, 325--400 (1930).
+\href{https://doi.org/10.1002/andp.19303970303}{doi:10.1002/andp.19303970303}.
+
+\bibitem{inokuti1971}
+M. Inokuti,
+``Inelastic collisions of fast charged particles with atoms and
+molecules---the Bethe theory revisited,''
+\textit{Rev. Mod. Phys.} \textbf{43}, 297--347 (1971).
+\href{https://doi.org/10.1103/RevModPhys.43.297}{doi:10.1103/RevModPhys.43.297}.
+
+\bibitem{ochkur1964}
+V. I. Ochkur,
+``The Born--Oppenheimer method in the theory of atomic collisions,''
+\textit{Sov. Phys. JETP} \textbf{18}, 503--508 (1964).
+\url{https://jetp.ras.ru/cgi-bin/dn/e_018_02_0503.pdf}.
+
+\bibitem{rudge1968}
+M. R. H. Rudge,
+``Theory of the ionization of atoms by electron impact,''
+\textit{Rev. Mod. Phys.} \textbf{40}, 564--590 (1968).
+\href{https://doi.org/10.1103/RevModPhys.40.564}{doi:10.1103/RevModPhys.40.564}.
+
+\bibitem{kimrudd1994}
+Y.-K. Kim and M. E. Rudd,
+``Binary-encounter-dipole model for electron-impact ionization,''
+\textit{Phys. Rev. A} \textbf{50}, 3954--3967 (1994).
+\href{https://doi.org/10.1103/PhysRevA.50.3954}{doi:10.1103/PhysRevA.50.3954}.
+
+\bibitem{hwang1996}
+W. Hwang, Y.-K. Kim, and M. E. Rudd,
+``New model for electron-impact ionization cross sections of molecules,''
+\textit{J. Chem. Phys.} \textbf{104}, 2956--2966 (1996).
+\href{https://doi.org/10.1063/1.471116}{doi:10.1063/1.471116}.
+
+\bibitem{kim2000}
+Y.-K. Kim, J. P. Santos, and F. Parente,
+``Extension of the binary-encounter-dipole model to relativistic incident
+electrons,''
+\textit{Phys. Rev. A} \textbf{62}, 052710 (2000).
+\href{https://doi.org/10.1103/PhysRevA.62.052710}{doi:10.1103/PhysRevA.62.052710}.
+
+\bibitem{kim2001}
+Y.-K. Kim,
+``Scaling of plane-wave Born cross sections for electron-impact excitation
+of neutral atoms,''
+\textit{Phys. Rev. A} \textbf{64}, 032713 (2001).
+\href{https://doi.org/10.1103/PhysRevA.64.032713}{doi:10.1103/PhysRevA.64.032713}.
+
+\bibitem{stone2002}
+P. M. Stone, Y.-K. Kim, and J. P. Desclaux,
+``Electron-impact cross sections for dipole- and spin-allowed excitations
+of hydrogen, helium, and lithium,''
+\textit{J. Res. Natl. Inst. Stand. Technol.} \textbf{107}, 327--337 (2002).
+\href{https://doi.org/10.6028/jres.107.026}{doi:10.6028/jres.107.026}.
+
+\bibitem{condon1926}
+E. Condon,
+``A theory of intensity distribution in band systems,''
+\textit{Phys. Rev.} \textbf{28}, 1182--1201 (1926).
+\href{https://doi.org/10.1103/PhysRev.28.1182}{doi:10.1103/PhysRev.28.1182}.
+
+\bibitem{sobol1967}
+I. M. Sobol',
+``On the distribution of points in a cube and the approximate evaluation of
+integrals,''
+\textit{USSR Comput. Math. Math. Phys.} \textbf{7}, 86--112 (1967).
+\href{https://doi.org/10.1016/0041-5553(67)90144-9}{doi:10.1016/0041-5553(67)90144-9}.
+
+\bibitem{burgess1992}
+A. Burgess and J. A. Tully,
+``On the analysis of collision strengths and rate coefficients,''
+\textit{Astron. Astrophys.} \textbf{254}, 436--453 (1992).
+
+\bibitem{virtanen2020}
+P. Virtanen \textit{et al.},
+``SciPy 1.0: fundamental algorithms for scientific computing in Python,''
+\textit{Nat. Methods} \textbf{17}, 261--272 (2020).
+\href{https://doi.org/10.1038/s41592-019-0686-2}{doi:10.1038/s41592-019-0686-2}.
+
+\end{thebibliography}
+
+\end{document}
